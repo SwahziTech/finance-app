@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://family-finance.local/contracts/post_entry.schema.json",
+  "title": "post_entry payload",
+  "description": "Payload for the post_entry and replace_entry RPCs. Amounts are integer minor units encoded as strings. Debit positive, credit negative. Lines must balance per currency; exchange entries get FX clearing lines added by the server.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workspace_id", "client_ref", "entry_type", "entry_date", "lines"],
+  "properties": {
+    "workspace_id": { "type": "string", "format": "uuid" },
+    "client_ref": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client-generated idempotency key, unique per workspace. Reuse it when retrying the same request."
+    },
+    "entry_type": {
+      "enum": ["income", "expense", "transfer", "exchange", "opening_balance", "adjustment", "debt_payment", "valuation", "write_off"]
+    },
+    "entry_date": { "type": "string", "format": "date" },
+    "description": { "type": "string", "maxLength": 200 },
+    "payee": { "type": "string", "maxLength": 120 },
+    "notes": { "type": "string", "maxLength": 2000 },
+    "void_reason": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "replace_entry only: reason recorded on the voided original."
+    },
+    "fx_rates": {
+      "type": "object",
+      "description": "Optional rates for non-base currencies: major units of base currency per one major unit of the key currency. Falls back to the fx_rates table.",
+      "propertyNames": { "pattern": "^[A-Z]{3}$" },
+      "additionalProperties": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{1,12})?$" }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/line" }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["account_id", "amount_minor"],
+      "properties": {
+        "account_id": { "type": "string", "format": "uuid" },
+        "amount_minor": {
+          "type": "string",
+          "pattern": "^-?[1-9][0-9]{0,15}$",
+          "description": "Non-zero signed integer in minor units. Debit (+): asset or expense increases. Credit (−): income, liability or equity increases."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "Required for category (income/expense) and equity lines; must match the account currency (or be omitted) for asset/liability lines."
+        },
+        "memo": { "type": "string", "maxLength": 200 }
+      }
+    }
+  }
+}

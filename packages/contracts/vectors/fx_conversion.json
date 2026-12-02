@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "description": "Currency conversion in integer minor units. expected = round_half_even(amount_minor * rate * 10^(to_exponent - from_exponent)). rate = major units of the target currency per one major unit of the source currency. Synthetic values only.",
+  "cases": [
+    { "id": "whole_rate",               "amount_minor": "10000", "rate": "2650",    "from_exponent": 2, "to_exponent": 2, "expected_minor": "26500000" },
+    { "id": "half_rounds_down_to_even", "amount_minor": "1234",  "rate": "2650.25", "from_exponent": 2, "to_exponent": 2, "expected_minor": "3270408" },
+    { "id": "half_rounds_up_to_even",   "amount_minor": "1238",  "rate": "2650.25", "from_exponent": 2, "to_exponent": 2, "expected_minor": "3281010" },
+    { "id": "negative_half_down",       "amount_minor": "-1234", "rate": "2650.25", "from_exponent": 2, "to_exponent": 2, "expected_minor": "-3270408" },
+    { "id": "negative_half_up",         "amount_minor": "-1238", "rate": "2650.25", "from_exponent": 2, "to_exponent": 2, "expected_minor": "-3281010" },
+    { "id": "small_half_to_even_down",  "amount_minor": "5",     "rate": "0.5",     "from_exponent": 2, "to_exponent": 2, "expected_minor": "2" },
+    { "id": "small_half_to_even_up",    "amount_minor": "7",     "rate": "0.5",     "from_exponent": 2, "to_exponent": 2, "expected_minor": "4" },
+    { "id": "zero_exponent_source",     "amount_minor": "1000",  "rate": "0.6789",  "from_exponent": 0, "to_exponent": 2, "expected_minor": "67890" },
+    { "id": "zero_exponent_target",     "amount_minor": "12345", "rate": "1.47",    "from_exponent": 2, "to_exponent": 0, "expected_minor": "181" }
+  ]
+}

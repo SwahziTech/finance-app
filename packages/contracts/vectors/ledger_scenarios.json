@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "description": "Golden ledger scenarios. Each scenario runs in a fresh TZS workspace created with create_workspace (system accounts and default categories exist by name). Amounts are integer minor units as strings (TZS exponent 2: 5,000 TZS = \"500000\"). Debit positive, credit negative. Expectations cover the report period. Synthetic data only.",
+  "base_currency": "TZS",
+  "period": { "from": "2026-11-01", "to": "2026-11-30" },
+  "scenarios": [
+    {
+      "id": "salary_and_expense",
+      "description": "Income and expense are counted; balances follow postings.",
+      "accounts": [
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true },
+        { "name": "Bank", "kind": "asset", "subtype": "bank", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Cash", "amount_minor": "10000000" },
+                     { "account": "Opening balances", "amount_minor": "-10000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "salary", "entry_type": "income", "entry_date": "2026-11-25",
+          "lines": [ { "account": "Bank", "amount_minor": "100000000" },
+                     { "account": "Salary", "amount_minor": "-100000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "lunch", "entry_type": "expense", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "500000", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "-500000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "100000000",
+        "expense_total_base_minor": "500000",
+        "category_totals_base_minor": { "Salary": "100000000", "Food & groceries": "500000" },
+        "balances_minor": { "Cash": "9500000", "Bank": "100000000" },
+        "entry_count": 3
+      }
+    },
+    {
+      "id": "transfer_with_fee",
+      "description": "A transfer is never income or expense; only its fee is an expense.",
+      "accounts": [
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true },
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "M-Pesa", "amount_minor": "50000000" },
+                     { "account": "Opening balances", "amount_minor": "-50000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "withdraw", "entry_type": "transfer", "entry_date": "2026-11-03",
+          "lines": [ { "account": "Cash", "amount_minor": "10000000" },
+                     { "account": "Fees & charges", "amount_minor": "200000", "currency": "TZS" },
+                     { "account": "M-Pesa", "amount_minor": "-10200000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "200000",
+        "category_totals_base_minor": { "Fees & charges": "200000" },
+        "balances_minor": { "M-Pesa": "39800000", "Cash": "10000000" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "split_expense",
+      "description": "One payment split across two categories; parts sum exactly.",
+      "accounts": [
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "M-Pesa", "amount_minor": "50000000" },
+                     { "account": "Opening balances", "amount_minor": "-50000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "shop", "entry_type": "expense", "entry_date": "2026-11-04",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "2000000", "currency": "TZS", "memo": "groceries" },
+                     { "account": "Household", "amount_minor": "1000000", "currency": "TZS", "memo": "soap" },
+                     { "account": "M-Pesa", "amount_minor": "-3000000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "3000000",
+        "category_totals_base_minor": { "Food & groceries": "2000000", "Household": "1000000" },
+        "balances_minor": { "M-Pesa": "47000000" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "chama_contribution_is_savings",
+      "description": "A chama contribution moves money into a savings asset, not into expenses.",
+      "accounts": [
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true },
+        { "name": "Chama", "kind": "asset", "subtype": "chama", "currency": "TZS", "spendable": false }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "M-Pesa", "amount_minor": "50000000" },
+                     { "account": "Opening balances", "amount_minor": "-50000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "contribution", "entry_type": "transfer", "entry_date": "2026-11-08",
+          "lines": [ { "account": "Chama", "amount_minor": "5000000" },
+                     { "account": "M-Pesa", "amount_minor": "-5000000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "0",
+        "category_totals_base_minor": {},
+        "balances_minor": { "M-Pesa": "45000000", "Chama": "5000000" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "employer_advance_cycle",
+      "description": "Paying on the employer's behalf and being repaid are transfers; only the unrecovered part becomes an expense.",
+      "accounts": [
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true },
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true },
+        { "name": "Employer advances", "kind": "asset", "subtype": "receivable", "currency": "TZS", "spendable": false }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Cash", "amount_minor": "50000000" },
+                     { "account": "Opening balances", "amount_minor": "-50000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "advance", "entry_type": "transfer", "entry_date": "2026-11-05",
+          "lines": [ { "account": "Employer advances", "amount_minor": "30000000" },
+                     { "account": "Cash", "amount_minor": "-30000000" } ] },
+        { "op": "post", "ref": "repaid", "entry_type": "transfer", "entry_date": "2026-11-20",
+          "lines": [ { "account": "M-Pesa", "amount_minor": "25000000" },
+                     { "account": "Employer advances", "amount_minor": "-25000000" } ] },
+        { "op": "post", "ref": "writeoff", "entry_type": "write_off", "entry_date": "2026-11-30",
+          "lines": [ { "account": "Unrecovered costs", "amount_minor": "5000000", "currency": "TZS" },
+                     { "account": "Employer advances", "amount_minor": "-5000000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "5000000",
+        "category_totals_base_minor": { "Unrecovered costs": "5000000" },
+        "balances_minor": { "Cash": "20000000", "M-Pesa": "25000000", "Employer advances": "0" },
+        "entry_count": 4
+      }
+    },
+    {
+      "id": "loan_repayment",
+      "description": "Loan principal repayment is a transfer; only interest is an expense.",
+      "accounts": [
+        { "name": "Bank", "kind": "asset", "subtype": "bank", "currency": "TZS", "spendable": true },
+        { "name": "Loan", "kind": "liability", "subtype": "loan", "currency": "TZS", "spendable": false }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Bank", "amount_minor": "200000000" },
+                     { "account": "Loan", "amount_minor": "-100000000" },
+                     { "account": "Opening balances", "amount_minor": "-100000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "repay", "entry_type": "debt_payment", "entry_date": "2026-11-28",
+          "lines": [ { "account": "Loan", "amount_minor": "10000000" },
+                     { "account": "Fees & charges", "amount_minor": "1000000", "currency": "TZS", "memo": "interest" },
+                     { "account": "Bank", "amount_minor": "-11000000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "1000000",
+        "category_totals_base_minor": { "Fees & charges": "1000000" },
+        "balances_minor": { "Bank": "189000000", "Loan": "-90000000" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "foreign_currency_expense",
+      "description": "A USD expense converts to TZS with banker's rounding; native and base balances both tracked.",
+      "accounts": [
+        { "name": "USD cash", "kind": "asset", "subtype": "cash", "currency": "USD", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "fx_rates": { "USD": "2650" },
+          "lines": [ { "account": "USD cash", "amount_minor": "10000" },
+                     { "account": "Opening balances", "amount_minor": "-10000", "currency": "USD" } ] },
+        { "op": "post", "ref": "meal", "entry_type": "expense", "entry_date": "2026-11-10",
+          "fx_rates": { "USD": "2650.25" },
+          "lines": [ { "account": "Food & groceries", "amount_minor": "1234", "currency": "USD" },
+                     { "account": "USD cash", "amount_minor": "-1234" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "3270408",
+        "category_totals_base_minor": { "Food & groceries": "3270408" },
+        "balances_minor": { "USD cash": "8766" },
+        "base_balances_minor": { "USD cash": "23229592" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "exchange_usd_to_tzs",
+      "description": "Exchanging currency is not income or expense; FX clearing nets to zero in base currency and the implied rate is stored.",
+      "accounts": [
+        { "name": "USD cash", "kind": "asset", "subtype": "cash", "currency": "USD", "spendable": true },
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "fx_rates": { "USD": "2650" },
+          "lines": [ { "account": "USD cash", "amount_minor": "10000" },
+                     { "account": "Opening balances", "amount_minor": "-10000", "currency": "USD" } ] },
+        { "op": "post", "ref": "exchange", "entry_type": "exchange", "entry_date": "2026-11-12",
+          "lines": [ { "account": "M-Pesa", "amount_minor": "13300000" },
+                     { "account": "USD cash", "amount_minor": "-5000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "0",
+        "category_totals_base_minor": {},
+        "balances_minor": { "USD cash": "5000", "M-Pesa": "13300000" },
+        "base_balances_minor": { "USD cash": "13200000", "M-Pesa": "13300000", "FX clearing": "0" },
+        "entry_fx_rates": { "exchange": "2660" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "void_removes_from_reports",
+      "description": "A voided entry disappears from balances and reports but stays in history.",
+      "accounts": [
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Cash", "amount_minor": "10000000" },
+                     { "account": "Opening balances", "amount_minor": "-10000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "food", "entry_type": "expense", "entry_date": "2026-11-05",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "1000000", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "-1000000" } ] },
+        { "op": "post", "ref": "boda", "entry_type": "expense", "entry_date": "2026-11-06",
+          "lines": [ { "account": "Transport", "amount_minor": "300000", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "-300000" } ] },
+        { "op": "void", "ref": "boda", "reason": "Entered twice" }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "1000000",
+        "category_totals_base_minor": { "Food & groceries": "1000000" },
+        "balances_minor": { "Cash": "9000000" },
+        "entry_count": 3
+      }
+    },
+    {
+      "id": "idempotent_retry",
+      "description": "Retrying a post with the same client_ref returns the same entry and records nothing twice.",
+      "accounts": [
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Cash", "amount_minor": "10000000" },
+                     { "account": "Opening balances", "amount_minor": "-10000000", "currency": "TZS" } ] },
+        { "op": "post", "ref": "food", "entry_type": "expense", "entry_date": "2026-11-05",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "500000", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "-500000" } ] },
+        { "op": "retry", "ref": "food" }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "500000",
+        "category_totals_base_minor": { "Food & groceries": "500000" },
+        "balances_minor": { "Cash": "9500000" },
+        "entry_count": 2
+      }
+    },
+    {
+      "id": "rejected_entries",
+      "description": "Invalid entries are rejected with SQLSTATE 22023 and change nothing.",
+      "accounts": [
+        { "name": "Cash", "kind": "asset", "subtype": "cash", "currency": "TZS", "spendable": true },
+        { "name": "M-Pesa", "kind": "asset", "subtype": "mobile_money", "currency": "TZS", "spendable": true }
+      ],
+      "steps": [
+        { "op": "post", "ref": "open", "entry_type": "opening_balance", "entry_date": "2026-11-01",
+          "lines": [ { "account": "Cash", "amount_minor": "10000000" },
+                     { "account": "Opening balances", "amount_minor": "-10000000", "currency": "TZS" } ] },
+        { "op": "reject", "ref": "unbalanced", "errcode": "22023", "entry_type": "expense", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "500000", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "-400000" } ] },
+        { "op": "reject", "ref": "transfer_with_income", "errcode": "22023", "entry_type": "transfer", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Cash", "amount_minor": "100000" },
+                     { "account": "Salary", "amount_minor": "-100000", "currency": "TZS" } ] },
+        { "op": "reject", "ref": "mixed_currency_expense", "errcode": "22023", "entry_type": "expense", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "100", "currency": "USD" },
+                     { "account": "Cash", "amount_minor": "-100" } ] },
+        { "op": "reject", "ref": "zero_amount", "errcode": "22023", "entry_type": "expense", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Food & groceries", "amount_minor": "0", "currency": "TZS" },
+                     { "account": "Cash", "amount_minor": "0" } ] },
+        { "op": "reject", "ref": "direct_fx_clearing", "errcode": "22023", "entry_type": "transfer", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Cash", "amount_minor": "100000" },
+                     { "account": "FX clearing", "amount_minor": "-100000", "currency": "TZS" } ] },
+        { "op": "reject", "ref": "unknown_account", "errcode": "22023", "entry_type": "transfer", "entry_date": "2026-11-02",
+          "lines": [ { "account": "__missing__", "amount_minor": "100000" },
+                     { "account": "Cash", "amount_minor": "-100000" } ] },
+        { "op": "reject", "ref": "single_line", "errcode": "22023", "entry_type": "expense", "entry_date": "2026-11-02",
+          "lines": [ { "account": "Cash", "amount_minor": "-100000" } ] }
+      ],
+      "expect": {
+        "income_total_base_minor": "0",
+        "expense_total_base_minor": "0",
+        "category_totals_base_minor": {},
+        "balances_minor": { "Cash": "10000000", "M-Pesa": "0" },
+        "entry_count": 1
+      }
+    }
+  ]
+}

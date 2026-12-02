@@ -1,0 +1,12 @@
+# Keep LF line endings everywhere (Windows, Linux CI and macOS alike).
+# Generated files (e.g. supabase/tests/90_contract_vectors.test.sql) are
+# compared byte-for-byte in CI, so line endings must not change.
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.jks  binary

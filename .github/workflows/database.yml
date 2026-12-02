@@ -1,0 +1,74 @@
+# Database checks: migrations + pgTAP tests against the Supabase DEV project.
+#
+# Required repository configuration (Settings → Secrets and variables → Actions):
+#   secrets.SUPABASE_ACCESS_TOKEN  personal access token of the account that owns the dev project
+#   secrets.SUPABASE_DB_PASSWORD   dev project database password
+#   vars.SUPABASE_PROJECT_REF      dev project ref (not secret)
+#
+# Notes:
+# - Tests run inside transactions that roll back; they leave no data behind.
+# - Migrations from a pull request are applied to dev before merge. Never edit
+#   a migration after it has run on dev; add a new one instead.
+# - Runs are serialised so two pushes never migrate dev at the same time.
+# - Pull requests from forks get no secrets and are skipped.
+
+name: Database
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/database.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/database.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-dev-database
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    name: Contract vectors up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node packages/contracts/scripts/gen-sql-tests.mjs --check
+
+  database:
+    name: Migrate and test (dev project)
+    needs: contracts
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.117.0
+      - name: Link dev project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Apply migrations
+        run: supabase db push --linked --yes
+      - name: Run pgTAP tests
+        # Same runner as local development (supabase db query, no Docker).
+        run: node supabase/scripts/run-tests.mjs
+      - name: Security and performance advisors
+        run: supabase db advisors --linked --type all --level warn --fail-on error
